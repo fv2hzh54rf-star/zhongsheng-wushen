@@ -1,0 +1,59 @@
+
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>眾生無神 Alpha 0.3.1</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#08090d;color:#fff;font-family:system-ui,-apple-system,"Noto Sans TC",sans-serif;touch-action:none}
+#game{position:relative;width:100vw;height:100vh;overflow:hidden;background:radial-gradient(circle at 50% 40%,#252a38,#090b10 70%)}
+#ground{position:absolute;inset:-20%;background-image:linear-gradient(#30364355 1px,transparent 1px),linear-gradient(90deg,#30364355 1px,transparent 1px);background-size:90px 90px;transform:rotate(0deg)}
+#player{position:absolute;width:34px;height:34px;border-radius:50%;background:#e8ddc0;box-shadow:0 0 22px #e9d79c;z-index:5;transform:translate(-50%,-50%)}
+.enemy{position:absolute;width:40px;height:40px;border-radius:9px;background:#873f49;z-index:4;transform:translate(-50%,-50%);box-shadow:0 0 15px #9d4c56}
+.boss{width:64px;height:64px;border-radius:50%;background:#40304d;box-shadow:0 0 30px #ae5e91}
+#temple{position:absolute;left:50%;top:14%;transform:translateX(-50%);padding:12px 22px;border:2px solid #8f7c58;background:#11141ddd;border-radius:12px;z-index:3}
+#hud{position:absolute;top:max(10px,env(safe-area-inset-top));left:10px;right:10px;display:flex;justify-content:space-between;z-index:10;pointer-events:none}
+.box{background:#080b11dd;border:1px solid #3c4350;border-radius:11px;padding:8px 10px;backdrop-filter:blur(5px);font-size:13px}
+.bar{height:7px;width:180px;max-width:38vw;background:#282d35;border-radius:9px;margin:3px 0 5px;overflow:hidden}.fill{height:100%;background:#b85d61}.st{background:#a58a4f}.wi{background:#6d8bb0}
+#tip{position:absolute;top:27%;left:50%;transform:translateX(-50%);text-align:center;z-index:8;text-shadow:0 2px 7px #000;font-weight:700;pointer-events:none}
+#joy{position:absolute;left:18px;bottom:max(20px,env(safe-area-inset-bottom));width:145px;height:145px;border-radius:50%;background:#10151dcc;border:1px solid #596171;z-index:20}
+#knob{position:absolute;left:50%;top:50%;width:62px;height:62px;margin:-31px;border-radius:50%;background:#667082dd;border:1px solid #a4adba}
+#buttons{position:absolute;right:15px;bottom:max(20px,env(safe-area-inset-bottom));z-index:20;display:grid;grid-template-columns:72px 72px;gap:9px}
+button{width:72px;height:72px;border-radius:50%;border:1px solid #657080;background:#151b26ee;color:#fff;font-weight:800;font-size:12px}
+button:active{background:#3a4353;transform:scale(.95)}#skill{border-color:#9b7b45}
+#modal{display:none;position:absolute;z-index:50;left:50%;top:50%;transform:translate(-50%,-50%);width:min(680px,92vw);background:#0c1018f7;border:1px solid #525967;border-radius:15px;padding:20px;line-height:1.8}
+#modal button{width:100%;height:auto;border-radius:9px;margin-top:8px;padding:11px}
+</style></head><body><div id="game">
+<div id="ground"></div><div id="temple">🏯 青燈神殿<br><small>靠近後按「互動」</small></div>
+<div id="player"></div><div id="hud"><div class="box"><b>眾生無神</b><br>生命 <span id="hp"></span><div class="bar"><i id="hpbar" class="fill"></i></div>體力 <span id="sp"></span><div class="bar"><i id="spbar" class="fill st"></i></div></div><div class="box">Lv.<b id="lv">1</b>　願力 <b id="will">0</b><br>金幣 <b id="gold">0</b><br><span id="obj">前往神殿</span></div></div>
+<div id="tip">👆 按住左下圓盤拖動即可移動</div>
+<div id="joy"><div id="knob"></div></div>
+<div id="buttons"><button id="attack">攻擊</button><button id="dodge">閃避</button><button id="skill">神骸技</button><button id="interact">互動</button></div>
+<div id="modal"></div></div>
+<script>
+const g=document.getElementById('game'),p=document.getElementById('player'),joy=document.getElementById('joy'),knob=document.getElementById('knob');
+const S={x:.5,y:.62,hp:100,max:100,st:100,will:0,gold:0,lv:1,xp:0,inv:0,cd:0,boss:false,won:false};
+let v={x:0,y:0},drag=false,enemies=[
+{x:.3,y:.42,hp:45,max:45,d:.0005,atk:9,cd:0},{x:.72,y:.47,hp:55,max:55,d:.00055,atk:10,cd:0},{x:.28,y:.75,hp:70,max:70,d:.0006,atk:12,cd:0}];
+
+function pos(){p.style.left=S.x*innerWidth+'px';p.style.top=S.y*innerHeight+'px';enemies.forEach((e,i)=>{let q=document.getElementById('e'+i);if(!q){q=document.createElement('div');q.id='e'+i;q.className='enemy';g.appendChild(q)}q.style.left=e.x*innerWidth+'px';q.style.top=e.y*innerHeight+'px';q.style.display=e.hp>0?'block':'none';})}
+function hud(){hp.textContent=Math.ceil(S.hp);sp.textContent=Math.ceil(S.st);will.textContent=S.will;gold.textContent=S.gold;lv.textContent=S.lv;hpbar.style.width=S.hp/S.max*100+'%';spbar.style.width=S.st+'%'}
+function setJoy(e){let r=joy.getBoundingClientRect(),dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2),m=50,l=Math.hypot(dx,dy);if(l>m){dx=dx/l*m;dy=dy/l*m}knob.style.transform=`translate(${dx}px,${dy}px)`;v={x:dx/m,y:dy/m}}
+joy.addEventListener('pointerdown',e=>{drag=true;joy.setPointerCapture(e.pointerId);setJoy(e);e.preventDefault()});
+joy.addEventListener('pointermove',e=>{if(drag)setJoy(e);e.preventDefault()});
+['pointerup','pointercancel','pointerleave'].forEach(x=>joy.addEventListener(x,e=>{drag=false;v={x:0,y:0};knob.style.transform=''}));
+function dist(e){return Math.hypot(S.x-e.x,S.y-e.y)}
+function toast(t){tip.textContent=t;tip.style.opacity=1;clearTimeout(toast.t);toast.t=setTimeout(()=>tip.style.opacity=.8,1600)}
+function attack(){if(S.cd>0)return;S.cd=.35;let hit=0;enemies.forEach(e=>{if(e.hp>0&&dist(e)<.13){e.hp-=28+S.lv*3;hit++;if(e.hp<=0){S.gold+=8;S.will++;S.xp+=20}}});toast(hit?'⚔️ 命中！':'揮空了')}
+function dodge(){if(S.st<25)return;S.st-=25;S.inv=.45;S.x=clamp(S.x+v.x*.12,.04,.96);S.y=clamp(S.y+v.y*.12,.12,.94)}
+function skill(){if(S.will<2||S.st<15)return;S.will-=2;S.st-=15;enemies.forEach(e=>{if(e.hp>0&&dist(e)<.22){e.hp-=65}});toast('🔥 神骸技：斷神')}
+function interact(){if(!S.boss&&S.y<.25&&Math.abs(S.x-.5)<.18){modal.style.display='block';modal.innerHTML='<h2>青燈神殿</h2><p>蘇晚站在碎裂的神像前。<br>「你終於來了。從這裡開始，會有人真正想殺死你。」</p><button onclick="enter()">進入神殿深處</button><button onclick="modal.style.display=\'none\'">離開</button>'}else if(S.boss&&enemies.some(e=>e.hp>0&&e.boss)){toast('⚠️ 無法互動：Boss 正在攻擊！')}else toast('附近沒有可以互動的東西')}
+function enter(){modal.style.display='none';S.boss=true;enemies=[{x:.5,y:.35,hp:320,max:320,d:.00038,atk:22,cd:0,boss:true}];obj.textContent='擊敗無面祭司';toast('👑 Boss：無面祭司')}
+function clamp(a,b,c){return Math.max(b,Math.min(c,a))}
+attack.onclick=attack;dodge.onclick=dodge;skill.onclick=skill;interact.onclick=interact;
+function die(){S.hp=100;S.st=100;S.x=.5;S.y=.62;toast('☠️ 你倒下了，回到黑雨城入口。')}
+function win(){S.won=true;modal.style.display='block';modal.innerHTML='<h2>第一部分完成</h2><p>無面祭司倒下。黑雨停止了一瞬間。<br>蘇晚低聲說：「從今天起，神會開始害怕你。」</p><button onclick="location.reload()">重新挑戰</button>'}
+let last=performance.now();function loop(t){let dt=Math.min(.04,(t-last)/1000);last=t;
+if(!S.won){S.x=clamp(S.x+v.x*.24*dt,.03,.97);S.y=clamp(S.y+v.y*.24*dt,.12,.96);S.st=clamp(S.st+20*dt,0,100);S.inv=Math.max(0,(S.inv||0)-dt);S.cd=Math.max(0,S.cd-dt);
+enemies.forEach(e=>{if(e.hp<=0)return;let d=dist(e);if(d>.08){e.x+=(S.x-e.x)*e.d*dt*1000;e.y+=(S.y-e.y)*e.d*dt*1000}else if(e.cd<=0&&S.inv<=0){S.hp-=e.atk;e.cd=1.2;if(S.hp<=0)die()}e.cd=Math.max(0,e.cd-dt);if(e.boss&&e.hp<=0)win()});
+if(S.x>.42&&S.x<.58&&S.y<.27&&!S.boss)obj.textContent='按「互動」進入神殿';}
+pos();hud();requestAnimationFrame(loop)}requestAnimationFrame(loop);pos();hud();setTimeout(()=>toast('按住左下圓盤並拖動，角色就會移動！'),500);
+</script></div></body></html>
